@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { Package, Plus } from 'lucide-react';
 
 import {
+  BarreProgression,
   BlocGris,
   Bouton,
   BoutonRond,
@@ -11,15 +12,13 @@ import {
   OngletsSegmentes,
   Page,
   Pastille,
-  ProgressionSegmentee,
   TitreEcran,
   VueDonnees,
   VueVide,
 } from '../../composants';
 import { Routes } from '../../commun/routes';
-import { moment, prix } from '../../utils/formatage';
 import { useDonnees } from '../../utils/useDonnees';
-import { libelleStatutColis, listerEnvois, tonStatutColis } from './api';
+import { etatCommande, listerCommandes } from './api';
 import './suivi.css';
 
 const ONGLETS = [
@@ -31,24 +30,49 @@ const ONGLETS = [
 /** Nombre de « terminés récemment » rappelés sous les envois en cours. */
 const NB_TERMINES_RECENTS = 3;
 
-/** Ouvre l'écran adapté à un colis : livré ou suivi (le suivi affiche le code de dépôt et le bouton de paiement). */
+/** Ouvre l'écran adapté à un colis : livré ou suivi. */
 export function ouvrirColis(naviguer, colis) {
   if (colis.statut === 'livre') naviguer(Routes.colisLivre(colis.codeSuivi));
   else naviguer(Routes.colis(colis.codeSuivi));
 }
 
+/** « 3 colis », « 1 colis ». */
+export function nombreDeColis(commande) {
+  return `${commande.nbColis} colis`;
+}
+
 /**
- * Maquette A-Envois : mes envois, par onglet (en cours, terminés, annulés).
- * L'onglet « En cours » rappelle aussi les derniers envois terminés.
+ * Ce que le client doit faire pour une commande, en une ligne ; null si rien
+ * n'est attendu. Un seul code de dépôt pour tous les colis de la commande.
+ */
+export function detailActionCommande(commande) {
+  if (commande.statut === 'expiree') return 'Code expiré : réactivez l’envoi';
+  if (commande.codeReception) {
+    const site = commande.siteDepot?.nom;
+    return `Code ${commande.codeReception.code}${site ? ` · à déposer à ${site}` : ''}`;
+  }
+  return null;
+}
+
+/** « 1 livré sur 3 », ou rien tant qu'aucun colis n'est livré. */
+function avancement(commande) {
+  if (commande.nbColis <= 1 || commande.nbColisLivres === 0) return null;
+  return `${commande.nbColisLivres} livré${commande.nbColisLivres > 1 ? 's' : ''} sur ${commande.nbColis}`;
+}
+
+/**
+ * Maquette A-Envois : mes envois, une ligne par commande (27/11/2026), par
+ * onglet (en cours, terminés, annulés). L'onglet « En cours » rappelle aussi
+ * les dernières commandes terminées.
  */
 export default function EnvoisPage() {
   const naviguer = useNavigate();
   const [onglet, setOnglet] = useState('en_cours');
-  const page = useDonnees(() => listerEnvois(onglet), [onglet]);
-  const termines = useDonnees(() => (onglet === 'en_cours' ? listerEnvois('termines') : Promise.resolve(null)), [onglet]);
+  const page = useDonnees(() => listerCommandes(onglet), [onglet]);
+  const termines = useDonnees(() => (onglet === 'en_cours' ? listerCommandes('termines') : Promise.resolve(null)), [onglet]);
 
   const compteurs = page.donnees?.compteurs ?? {};
-  const recents = onglet === 'en_cours' ? (termines.donnees?.colis ?? []).slice(0, NB_TERMINES_RECENTS) : [];
+  const recents = onglet === 'en_cours' ? (termines.donnees?.commandes ?? []).slice(0, NB_TERMINES_RECENTS) : [];
 
   return (
     <Page titre="Mes envois" largeur="moyenne">
@@ -70,10 +94,10 @@ export default function EnvoisPage() {
       <div style={{ marginTop: 16 }}>
         <VueDonnees etat={page}>
           {(resultat) =>
-            resultat.colis.length === 0 && recents.length === 0 ? (
+            resultat.commandes.length === 0 && recents.length === 0 ? (
               <VueVide
                 titre={onglet === 'en_cours' ? 'Aucun envoi en cours' : 'Rien à afficher ici'}
-                message={onglet === 'en_cours' ? 'Vos colis apparaîtront ici dès votre première commande.' : undefined}
+                message={onglet === 'en_cours' ? 'Vos envois apparaîtront ici dès votre première commande.' : undefined}
                 icone={Package}
                 action={
                   onglet === 'en_cours' && (
@@ -86,11 +110,11 @@ export default function EnvoisPage() {
             ) : (
               <>
                 <Cascade className="grille grille--2">
-                  {resultat.colis.map((colis) =>
+                  {resultat.commandes.map((commande) =>
                     onglet === 'en_cours' ? (
-                      <CarteEnvoi key={colis.codeSuivi} colis={colis} />
+                      <CarteCommande key={commande.id} commande={commande} />
                     ) : (
-                      <LigneEnvoiTermine key={colis.codeSuivi} colis={colis} />
+                      <LigneCommandeTerminee key={commande.id} commande={commande} onglet={onglet} />
                     ),
                   )}
                 </Cascade>
@@ -100,8 +124,8 @@ export default function EnvoisPage() {
                       Terminés récemment
                     </p>
                     <Cascade className="grille grille--2">
-                      {recents.map((colis) => (
-                        <LigneEnvoiTermine key={colis.codeSuivi} colis={colis} />
+                      {recents.map((commande) => (
+                        <LigneCommandeTerminee key={commande.id} commande={commande} onglet="termines" />
                       ))}
                     </Cascade>
                   </>
@@ -116,83 +140,56 @@ export default function EnvoisPage() {
 }
 
 /**
- * Carte d'un envoi en cours : numéro, statut, destinataire, et progression
- * en segments. Bordée d'orange quand le client doit répondre.
+ * Carte d'une commande en cours : référence, état, destinataire, nombre de
+ * colis et code de dépôt, ou l'avancement. Bordée d'orange quand le client
+ * doit agir (déposer, réactiver).
  */
-function CarteEnvoi({ colis }) {
+function CarteCommande({ commande }) {
   const naviguer = useNavigate();
-  const action = colis.action?.type;
-  const urgent = action in BADGES_ACTION;
-  const badge = BADGES_ACTION[action] ?? libelleStatutColis(colis.statut);
-  const detail = detailAction(colis) ?? resumeColis(colis);
+  const etat = etatCommande(commande);
+  const action = detailActionCommande(commande);
+  const fait = avancement(commande);
 
   return (
-    <Carte className={`carte-envoi${urgent ? ' carte-envoi--urgente' : ''}`} onClick={() => ouvrirColis(naviguer, colis)}>
+    <Carte className={`carte-envoi${etat.urgent ? ' carte-envoi--urgente' : ''}`} onClick={() => naviguer(Routes.commande(commande.id))}>
       <div className="rangee" style={{ gap: 8 }}>
-        <span className="carte-envoi__code extensible">{colis.codeSuivi}</span>
-        <Pastille ton={urgent ? 'vive' : tonStatutColis(colis.statut)}>{badge}</Pastille>
+        <span className="carte-envoi__code extensible">{commande.reference}</span>
+        <Pastille ton={etat.ton}>{etat.libelle}</Pastille>
       </div>
       <p className="carte-envoi__ligne" style={{ marginTop: 12 }}>
-        Pour <strong>{colis.destinataireNom}</strong>
-        {colis.commune ? ` · ${colis.commune}` : ''}
+        Pour <strong>{commande.destinataireNom}</strong>
+        {commande.livraisonCommune ? ` · ${commande.livraisonCommune}` : ''}
       </p>
       <p className="carte-envoi__ligne" style={{ marginTop: 3 }}>
-        {detail}
+        <strong>{nombreDeColis(commande)}</strong>
+        {action ? ` · ${action}` : fait ? ` · ${fait}` : ''}
       </p>
-      {!urgent && colis.progression.total > 0 && (
+      {!etat.urgent && commande.nbColis > 0 && (
         <div style={{ marginTop: 12 }}>
-          <ProgressionSegmentee position={colis.progression.position} total={colis.progression.total} />
+          <BarreProgression valeur={commande.nbColisLivres / commande.nbColis} />
         </div>
       )}
     </Carte>
   );
 }
 
-/** Badge d'un envoi qui attend le client. */
-const BADGES_ACTION = {
-  depot_entrepot: 'À déposer',
-  reactivation: 'Expiré',
-};
-
-/** « Colis Moyen · 2 500 F payé », ou « Prix fixé au dépôt » avant la pesée. */
-function resumeColis(colis) {
-  if (!colis.format || colis.prix <= 0) return 'Prix fixé au dépôt';
-  const paiement =
-    colis.paiementStatut === 'paye'
-      ? ' payé'
-      : ['a_payer_livraison', 'a_la_livraison'].includes(colis.paiementStatut)
-        ? ' à payer à la livraison'
-        : '';
-  return `Colis ${colis.format.libelle} · ${prix(colis.prix)}${paiement}`;
-}
-
-/** Ce que le client doit faire, en une ligne ; null si rien n'est attendu. */
-export function detailAction(colis) {
-  switch (colis.action?.type) {
-    case 'depot_entrepot':
-      return `Apportez-le à ${colis.action.entrepot?.nom ?? 'l’entrepôt'} avec le code ${colis.action.code ?? ''}`;
-    case 'reactivation':
-      return 'Envoi expiré : réactivez-le pour obtenir un nouveau code';
-    default:
-      return null;
-  }
-}
-
-/** Ligne grise d'un envoi terminé : « CL-... · Yopougon / Livré hier à 16:40 ». */
-function LigneEnvoiTermine({ colis }) {
+/** Ligne grise d'une commande terminée ou annulée : « CMD-... · 3 colis / Pour Awa · Cocody ». */
+function LigneCommandeTerminee({ commande, onglet }) {
   const naviguer = useNavigate();
-  const detail =
-    colis.statut === 'livre' && colis.livreLe ? `Livré ${moment(colis.livreLe)}` : (colis.jalonCourant ?? libelleStatutColis(colis.statut));
+  const etat = etatCommande(commande, onglet);
 
   return (
-    <BlocGris className="ligne-termine" onClick={() => ouvrirColis(naviguer, colis)}>
+    <BlocGris className="ligne-termine" onClick={() => naviguer(Routes.commande(commande.id))}>
       <div className="extensible">
-        <p style={{ fontSize: 14.5, fontWeight: 700 }}>{colis.commune ? `${colis.codeSuivi} · ${colis.commune}` : colis.codeSuivi}</p>
+        <p style={{ fontSize: 14.5, fontWeight: 700 }}>
+          {commande.reference} · {nombreDeColis(commande)}
+        </p>
         <p className="texte-secondaire" style={{ fontSize: 13, marginTop: 2 }}>
-          {detail}
+          Pour {commande.destinataireNom}
+          {commande.livraisonCommune ? ` · ${commande.livraisonCommune}` : ''}
         </p>
       </div>
-      <Pastille ton={tonStatutColis(colis.statut)}>{libelleStatutColis(colis.statut)}</Pastille>
+      <Pastille ton={etat.ton}>{etat.libelle}</Pastille>
     </BlocGris>
   );
 }

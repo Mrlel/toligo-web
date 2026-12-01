@@ -9,7 +9,6 @@ import {
   BoutonRond,
   Carte,
   Cascade,
-  IconeDrone,
   Page,
   Pastille,
   Roue,
@@ -22,8 +21,8 @@ import { useDonnees } from '../../utils/useDonnees';
 import { adresseParDefaut, listerAdresses } from '../adresses/api';
 import { boxLouees, entrepotsProches, tousLesEntrepots } from '../box/api';
 import { nombreNonLues } from '../notifications/api';
-import { libelleStatutColis, listerEnvois } from '../suivi/api';
-import { detailAction, ouvrirColis } from '../suivi/EnvoisPage';
+import { etatCommande, listerCommandes } from '../suivi/api';
+import { detailActionCommande, nombreDeColis } from '../suivi/EnvoisPage';
 import './accueil.css';
 
 /**
@@ -44,7 +43,7 @@ export default function AccueilPage() {
   const [recherche, setRecherche] = useState('');
 
   const nonLues = useDonnees(nombreNonLues, []);
-  const envois = useDonnees(() => listerEnvois('en_cours'), []);
+  const envois = useDonnees(() => listerCommandes('en_cours'), []);
   const boxes = useDonnees(boxLouees, []);
   const entrepots = useDonnees(chargerEntrepotsAccueil, []);
 
@@ -120,7 +119,7 @@ export default function AccueilPage() {
               <Roue />
             </div>
           )}
-          {envois.donnees && envois.donnees.colis.length === 0 && (
+          {envois.donnees && envois.donnees.commandes.length === 0 && (
             <BlocGris>
               <p className="texte-secondaire" style={{ fontSize: 13 }}>
                 Aucun envoi en cours.
@@ -128,8 +127,8 @@ export default function AccueilPage() {
             </BlocGris>
           )}
           <Cascade className="grille">
-            {envois.donnees?.colis.slice(0, 4).map((colis) => (
-              <CarteColisAccueil key={colis.codeSuivi} colis={colis} />
+            {envois.donnees?.commandes.slice(0, 4).map((commande) => (
+              <CarteCommandeAccueil key={commande.id} commande={commande} />
             ))}
             {boxActive && <CarteBoxAccueil key="box" box={boxActive} />}
           </Cascade>
@@ -155,31 +154,30 @@ export default function AccueilPage() {
   );
 }
 
-/** Envoi en cours : « CL-... · pour Mariam », étape actuelle, « 4/6 » et barre. */
-function CarteColisAccueil({ colis }) {
+/** Envoi en cours : « CMD-... · pour Mariam », « 3 colis · code … » ou l'état, livrés « 1/3 » et barre. */
+function CarteCommandeAccueil({ commande }) {
   const naviguer = useNavigate();
-  const sousTitre = detailAction(colis) ?? colis.jalonCourant ?? libelleStatutColis(colis.statut);
-  // Liaison par drone en cours (jalon « En vol vers ... ») : icône de drone ; sinon le camion.
-  const enVol = colis.statut === 'en_transit_aerien' && (colis.jalonCourant ?? '').startsWith('En vol');
+  const etat = etatCommande(commande);
+  const sousTitre = `${nombreDeColis(commande)} · ${detailActionCommande(commande) ?? etat.libelle}`;
 
   return (
-    <Carte onClick={() => ouvrirColis(naviguer, colis)}>
+    <Carte onClick={() => naviguer(Routes.commande(commande.id))}>
       <div className="carte-colis-accueil__haut">
         <span className="carte-colis-accueil__icone">
-          {enVol ? <IconeDrone taille={21} /> : <Truck size={21} />}
+          <Truck size={21} />
         </span>
         <div className="extensible">
           <p className="carte-colis-accueil__titre une-ligne">
-            {colis.codeSuivi} · pour {prenom(colis.destinataireNom)}
+            {commande.reference} · pour {prenom(commande.destinataireNom)}
           </p>
           <p className="carte-colis-accueil__detail une-ligne">{sousTitre}</p>
         </div>
-        <Pastille ton="accent">
-          {colis.progression.position}/{colis.progression.total}
+        <Pastille ton={etat.urgent ? 'vive' : 'accent'}>
+          {commande.nbColisLivres}/{commande.nbColis}
         </Pastille>
       </div>
       <div style={{ marginTop: 10 }}>
-        <BarreProgression valeur={colis.progression.ratio} />
+        <BarreProgression valeur={commande.nbColis > 0 ? commande.nbColisLivres / commande.nbColis : 0} />
       </div>
     </Carte>
   );

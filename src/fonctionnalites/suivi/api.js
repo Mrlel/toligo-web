@@ -2,6 +2,7 @@ import { api } from '../../api/client';
 import { versFormatResume } from '../../commun/formats';
 import { lireBooleen, lireDate, lireEntier, lireListe, lireNombre, lireObjet } from '../../utils/lecture';
 import { versCommune } from '../adresses/api';
+import { versCommande } from '../envoi/api';
 
 /**
  * Suivi des colis envoyés : « Mes envois », détail, preuves, évaluation et
@@ -137,6 +138,47 @@ export async function listerEnvois(onglet, page = 1) {
     page: lireEntier(pagination.page) ?? 1,
     dernierePage: lireEntier(pagination.derniere_page) ?? 1,
   };
+}
+
+/**
+ * « Mes envois » : une ligne par commande (27/11/2026), pour un onglet
+ * `en_cours`, `termines` ou `annules`. Le détail des colis est dans la page
+ * de la commande.
+ */
+export async function listerCommandes(onglet, page = 1) {
+  const json = lireObjet(await api.get('/client/commandes', { onglet, page }));
+  const compteurs = {};
+  Object.entries(lireObjet(json.compteurs)).forEach(([cle, valeur]) => {
+    compteurs[cle] = lireEntier(valeur) ?? 0;
+  });
+  const pagination = lireObjet(json.pagination);
+  return {
+    compteurs,
+    commandes: lireListe(json.commandes).map(versCommande),
+    page: lireEntier(pagination.page) ?? 1,
+    dernierePage: lireEntier(pagination.derniere_page) ?? 1,
+  };
+}
+
+/**
+ * État d'une commande pour sa pastille : ce que le client doit faire
+ * (déposer, réactiver), sinon l'avancement lu sur ses colis.
+ * `urgent` : le client doit agir (carte bordée d'orange).
+ */
+export function etatCommande(commande, onglet = null) {
+  if (commande.statut === 'annulee' || onglet === 'annules') return { libelle: 'Annulée', ton: 'neutre', urgent: false };
+  if (commande.statut === 'expiree') return { libelle: 'Expiré', ton: 'vive', urgent: true };
+  if (commande.codeReception) return { libelle: 'À déposer', ton: 'vive', urgent: true };
+
+  const { nbColis, nbColisLivres } = commande;
+  // Terminée : tous les colis livrés, retournés ou annulés (le statut de la
+  // commande ne bouge pas quand tout est retourné).
+  const termine = onglet === 'termines' || ['livree', 'partiellement_livree', 'cloturee'].includes(commande.statut);
+  if (nbColis > 0 && nbColisLivres === nbColis) return { libelle: 'Livrée', ton: 'succes', urgent: false };
+  if (termine) return { libelle: nbColisLivres > 0 ? 'Partiellement livrée' : 'Retournée', ton: 'neutre', urgent: false };
+  if (commande.statut === 'recue_entrepot') return { libelle: 'Reçue à l’entrepôt', ton: 'accent', urgent: false };
+  if (commande.statut === 'en_cours') return { libelle: 'En route', ton: 'accent', urgent: false };
+  return { libelle: 'Confirmée', ton: 'accent', urgent: false };
 }
 
 export async function detailColis(code) {

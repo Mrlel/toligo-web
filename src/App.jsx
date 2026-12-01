@@ -36,6 +36,7 @@ import AidePage from './fonctionnalites/profil/AidePage';
 import InformationsPage from './fonctionnalites/profil/InformationsPage';
 import ProfilPage from './fonctionnalites/profil/ProfilPage';
 import ColisLivrePage from './fonctionnalites/suivi/ColisLivrePage';
+import CommandePage from './fonctionnalites/suivi/CommandePage';
 import EnvoisPage from './fonctionnalites/suivi/EnvoisPage';
 import IncidentPage from './fonctionnalites/suivi/IncidentPage';
 import PreuvesPage from './fonctionnalites/suivi/PreuvesPage';
@@ -134,6 +135,7 @@ export default function App() {
                     <Route path={Routes.envoiReception} element={<EnvoiReceptionPage />} />
                     <Route path={Routes.envoiRecap} element={<EnvoiRecapPage />} />
                     <Route path="/commandes/:id/confirmee" element={<CommandeConfirmeePage />} />
+                    <Route path="/commandes/:id" element={<CommandePage />} />
 
                     {/* Suivi */}
                     <Route path="/colis/:code" element={<SuiviPage />} />

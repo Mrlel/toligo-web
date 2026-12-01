@@ -154,8 +154,14 @@ export function versCommande(json) {
     destinataireNom: destinataire.nom ?? '',
     destinataireTelephone: destinataire.telephone ?? '',
     livraisonAdresse: livraison.adresse ?? '',
+    livraisonRepere: livraison.repere ?? null,
     livraisonCommune: versCommune(livraison.commune)?.nom ?? null,
     colis: lireListe(json.colis).map(versColisCommande),
+    // Liste « Mes envois » : avancement (les colis ne sont pas détaillés).
+    nbColis: lireEntier(json.nb_colis) ?? lireListe(json.colis).length,
+    nbColisLivres: lireEntier(json.nb_colis_livres) ?? lireListe(json.colis).filter((c) => c.statut === 'livre').length,
+    confirmeeLe: lireDate(json.confirmee_le),
+    creeLe: lireDate(json.created_at),
     // Paiement enregistré au comptoir ou à la livraison : `especes` ou `mobile_money`.
     paiement: paiement && {
       statut: paiement.statut ?? '',

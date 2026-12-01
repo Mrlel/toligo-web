@@ -498,3 +498,26 @@
 .actions-depot .bouton {
   color: var(--texte-secondaire);
 }
+
+/* --- Détail d'une commande (Mes envois) --- */
+.detail-commande__reference {
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: -0.2px;
+}
+
+.ligne-colis-commande {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 10px;
+  cursor: pointer;
+}
+
+.ligne-colis-commande + .ligne-colis-commande {
+  border-top: 1px solid var(--bordure-legere);
+}
+
+.ligne-colis-commande:hover {
+  background: var(--surface);
+}

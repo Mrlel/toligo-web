@@ -28,6 +28,8 @@ export const Routes = {
   envoiReception: '/envoi/reception',
   envoiRecap: '/envoi/recapitulatif',
   commandeConfirmee: (id) => `/commandes/${id}/confirmee`,
+  // Détail d'une commande de « Mes envois » : code de dépôt, destinataire, colis.
+  commande: (id) => `/commandes/${id}`,
 
   // --- Suivi ---
   colis: (code) => `/colis/${encodeURIComponent(code)}`,
