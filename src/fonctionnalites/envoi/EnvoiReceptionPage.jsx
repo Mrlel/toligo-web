@@ -32,7 +32,8 @@ export default function EnvoiReceptionPage() {
   const [enCours, setEnCours] = useState(false);
 
   const destinataire = brouillon.destinataires[0];
-  if (!destinataire || !brouillon.collecte) return <Navigate to={Routes.envoi} replace />;
+  // L'entrepôt de dépôt est obligatoire (revue du 14/12/2026).
+  if (!destinataire || !brouillon.depot?.site) return <Navigate to={Routes.envoi} replace />;
 
   async function continuer() {
     setEnCours(true);

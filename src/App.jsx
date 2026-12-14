@@ -21,7 +21,6 @@ import BoxObjetPage from './fonctionnalites/box/BoxObjetPage';
 import CodeTemporairePage from './fonctionnalites/box/CodeTemporairePage';
 import EntrepotsPage from './fonctionnalites/box/EntrepotsPage';
 import MesBoxPage from './fonctionnalites/box/MesBoxPage';
-import ChoixCollectePage from './fonctionnalites/envoi/ChoixCollectePage';
 import CommandeConfirmeePage from './fonctionnalites/envoi/CommandeConfirmeePage';
 import DestinatairePage from './fonctionnalites/envoi/DestinatairePage';
 import EnvoiAdressesPage from './fonctionnalites/envoi/EnvoiAdressesPage';
@@ -127,7 +126,6 @@ export default function App() {
 
                     {/* Nouvel envoi */}
                     <Route path={Routes.envoi} element={<EnvoiAdressesPage />} />
-                    <Route path={Routes.envoiCollecte} element={<ChoixCollectePage />} />
                     <Route path={Routes.envoiDestinataire} element={<DestinatairePage />} />
                     <Route path="/envoi/destinataire/:index" element={<DestinatairePage />} />
                     <Route path={Routes.envoiColis} element={<EnvoiColisPage />} />

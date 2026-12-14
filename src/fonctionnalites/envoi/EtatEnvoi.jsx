@@ -17,12 +17,18 @@ import { confirmerCommande, creerCommande, devisCommande, remplacerCommande } fr
  * est gardée dans l'onglet du navigateur (sessionStorage) : elle survit à un
  * rechargement de la page.
  *
+ * Revue du parcours (14/12/2026) : l'expéditeur apporte lui-même ses colis,
+ * il n'y a donc plus d'adresse d'expédition. Il choisit son entrepôt de dépôt
+ * (obligatoire) dans une liste triée autour de sa position ou d'un lieu
+ * cherché. Il n'annonce que le nombre de colis : le prix est communiqué au
+ * comptoir, après la pesée.
+ *
  * Forme du brouillon :
- * - collecte : adresse de l'expéditeur, prise dans le carnet (voir adresses/api.js) ;
  * - destinataires : [{ cle, nom, telephone, lieu, adresse, repere }], un seul au plus ;
  * - nbColis : nombre de colis annoncé (1 à NB_MAX_COLIS) ;
  * - instructions : consignes pour la livraison au destinataire ;
- * - depot : entrepôt de dépôt choisi { site }, ou null (Tôligo choisit) ;
+ * - positionDepot : lieu autour duquel chercher les entrepôts { nom, latitude, longitude } ;
+ * - depot : entrepôt de dépôt choisi { site } (obligatoire pour continuer) ;
  * - modeReception : `retrait_station`, `livraison_domicile` ou `box_stockage` ;
  * - commande : brouillon créé sur le serveur (null avant l'étape « Réception ») ;
  * - envoye : dernière saisie envoyée au serveur (texte JSON), pour ne pas la
@@ -33,18 +39,18 @@ import { confirmerCommande, creerCommande, devisCommande, remplacerCommande } fr
  */
 const ContexteEnvoi = createContext(null);
 
-// Clé propre au parcours du 26/11/2026 : un brouillon de l'ancien parcours
-// (formats choisis par le client, paiement en ligne) n'est pas repris.
-const CLE_STOCKAGE = 'toligo_envoi_v34';
+// Clé propre au parcours du 14/12/2026 : un brouillon de l'ancien parcours
+// (adresse d'expédition, dépôt facultatif) n'est pas repris.
+const CLE_STOCKAGE = 'toligo_envoi_v35';
 
 /** Garde-fou du serveur : au-delà, une commande relève de l'import par fichier. */
 export const NB_MAX_COLIS = 50;
 
 const BROUILLON_VIDE = {
-  collecte: null,
   instructions: '',
   destinataires: [],
   nbColis: 1,
+  positionDepot: null,
   depot: null,
   modeReception: 'retrait_station',
   commande: null,
@@ -89,14 +95,13 @@ export function etapesEnvoi() {
   return ['Trajet', 'Colis', 'Dépôt', 'Remise', 'Valider'];
 }
 
-/** Corps de POST /client/commandes : destinataire, mode et nombre de colis. */
+/** Corps de POST /client/commandes : entrepôt, destinataire, mode et nombre de colis. */
 function versApi(brouillon) {
   const destinataire = brouillon.destinataires[0];
   return {
     source: 'application',
-    adresse_collecte_id: brouillon.collecte.id,
     // §9.1 : seul l'entrepôt est choisi, le serveur en déduit la station de
-    // départ. Nul quand l'expéditeur laisse Tôligo choisir.
+    // départ. Obligatoire depuis le 14/12/2026.
     entrepot_depot_id: brouillon.depot?.site?.id ?? null,
     mode_reception: brouillon.modeReception,
     destinataire_nom: destinataire.nom,
@@ -130,11 +135,10 @@ export function FournisseurEnvoi({ children }) {
   const actions = {
     reinitialiser: () => setBrouillon(BROUILLON_VIDE),
 
-    // L'adresse d'expédition commande la liste des entrepôts : le lieu de dépôt
-    // choisi pour l'ancienne adresse n'a plus de sens.
-    choisirCollecte: (adresse) => modifier({ collecte: adresse, depot: null }),
+    /** Lieu autour duquel chercher les entrepôts (position actuelle ou lieu cherché). */
+    definirPositionDepot: (position) => modifier({ positionDepot: position }),
 
-    /** Lieu de dépôt retenu (§9.1), ou `null` pour laisser Tôligo choisir. */
+    /** Entrepôt de dépôt retenu (§9.1) : { site }. */
     choisirDepot: (depot) => modifier({ depot }),
 
     definirInstructions: (texte) => modifier({ instructions: texte }),

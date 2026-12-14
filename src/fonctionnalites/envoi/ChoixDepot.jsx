@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Sparkles, Warehouse } from 'lucide-react';
+import { Warehouse } from 'lucide-react';
 
 import { Cascade, Chargement, Option, VueErreur, VueVide } from '../../composants';
 import { distance } from '../../utils/formatage';
@@ -7,15 +7,15 @@ import { entrepotsDeDepot } from './api';
 
 /**
  * Choix du lieu de dépôt (§9.1, révision du 26/11/2026) : les entrepôts Tôligo
- * proches de l'adresse d'expédition, du plus proche au plus lointain, distances
- * calculées par le serveur. Le client ne voit plus les stations : celle qui
- * ramasse l'entrepôt est déduite par le serveur.
+ * proches d'une position (celle du téléphone ou un lieu cherché), du plus
+ * proche au plus lointain, distances calculées par le serveur. Le client ne
+ * voit pas les stations : celle qui ramasse l'entrepôt est déduite par le
+ * serveur.
  *
- * `onChoisir({ site })` est appelé dès qu'un entrepôt est retenu, et
- * `onChoisir(null)` quand l'expéditeur préfère laisser Tôligo décider : le
- * serveur retient alors l'entrepôt le plus proche à la confirmation.
+ * `onChoisir({ site })` est appelé dès qu'un entrepôt est retenu. Depuis le
+ * 14/12/2026, le choix est obligatoire : plus de « Laisser Tôligo choisir ».
  */
-export function ChoixDepot({ position, choix, onChoisir, avecAutomatique = true }) {
+export function ChoixDepot({ position, choix, onChoisir }) {
   const [sites, setSites] = useState(null);
   const [erreur, setErreur] = useState(null);
 
@@ -38,29 +38,11 @@ export function ChoixDepot({ position, choix, onChoisir, avecAutomatique = true 
 
   return (
     <Cascade style={{ marginTop: 12 }}>
-      {avecAutomatique && sites.length > 0 && (
-        <Option choisie={!choix} onClick={() => onChoisir(null)}>
-          <div className="choix-carte">
-            <span className={`rond-icone${!choix ? ' rond-icone--noir' : ''}`}>
-              <Sparkles size={19} />
-            </span>
-            <div>
-              <p className="demi-gras" style={{ fontSize: 15 }}>
-                Le plus proche
-              </p>
-              <p className="texte-secondaire" style={{ fontSize: 12.5, marginTop: 2 }}>
-                Choisi par Tôligo
-              </p>
-            </div>
-          </div>
-        </Option>
-      )}
-
       {sites.length === 0 && (
         <VueVide
           icone={Warehouse}
-          titre="Aucun entrepôt près de cette adresse"
-          message="Tôligo ne passe pas encore près de votre adresse d'expédition."
+          titre="Aucun entrepôt près de ce lieu"
+          message="Tôligo n'a pas encore d'entrepôt par ici : cherchez un autre lieu."
         />
       )}
 

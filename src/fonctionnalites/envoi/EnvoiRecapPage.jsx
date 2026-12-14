@@ -75,9 +75,9 @@ export default function EnvoiRecapPage() {
       <Carte style={{ padding: 16, marginTop: 14 }}>
         <ArretRecap
           repere={<span className="repere-collecte" />}
-          etiquette={`Expéditeur · ${brouillon.collecte?.libelle ?? ''}`}
-          titre={commande.expediteurNom ?? ''}
-          detail={commande.expediteurAdresse ?? ''}
+          etiquette="Expéditeur · dépôt"
+          titre={commande.expediteurNom ?? profil?.nomComplet ?? ''}
+          detail={site ? `${site.nom}${site.adresse ? `, ${site.adresse}` : ''}` : ''}
         />
         <ArretRecap
           repere={<span className="repere-livraison" />}
@@ -88,7 +88,7 @@ export default function EnvoiRecapPage() {
         />
 
         <div className="recap-lignes">
-          <LigneRecap icone={Warehouse} libelle="Dépôt" valeur={site ? site.nom : 'Le plus proche'} />
+          <LigneRecap icone={Warehouse} libelle="Dépôt" valeur={site?.nom ?? '—'} />
           <LigneRecap icone={Truck} libelle="Remise" valeur={libelleModeReception(commande.modeReception)} />
           <LigneRecap icone={Package} libelle="Colis" valeur={`${nbColis} colis`} />
         </div>
@@ -136,6 +136,7 @@ export default function EnvoiRecapPage() {
         />
       </div>
       {!surPlace && <p className="envoi__note">Après 2 refus de payer, le colis vous revient (frais de retour à votre charge).</p>}
+      <p className="envoi__note">Vous pourrez encore changer d’avis au dépôt, une fois le prix réel annoncé.</p>
     </Page>
   );
 }

@@ -20,7 +20,6 @@ export const Routes = {
 
   // --- Nouvel envoi ---
   envoi: '/envoi',
-  envoiCollecte: '/envoi/collecte',
   envoiDestinataire: '/envoi/destinataire',
   modifierDestinataire: (index) => `/envoi/destinataire/${index}`,
   envoiColis: '/envoi/colis',

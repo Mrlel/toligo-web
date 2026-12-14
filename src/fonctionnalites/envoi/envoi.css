@@ -706,12 +706,19 @@ a.code-suivi {
 }
 
 /* --- Grille indicative des formats : une carte par format, côte à côte ---
-   Trois colonnes sur téléphone (Petit · Moyen · Grand) ; un quatrième format
-   passerait à la ligne plutôt que d'écraser les cartes. */
+   Deux colonnes sur téléphone : les quatre formats (Enveloppe, Petit, Moyen,
+   Grand) forment un carré 2 × 2, sans carte seule sur sa ligne. Quatre
+   colonnes dès que l'écran le permet. */
 .grille-tarifs {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(98px, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
+}
+
+@media (min-width: 560px) {
+  .grille-tarifs {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
 }
 
 /* La cascade enveloppe chaque carte : toutes ont la même hauteur. */
@@ -873,4 +880,20 @@ a.code-suivi {
   min-width: 0;
   font-weight: 600;
   text-align: right;
+}
+
+/* Entrepôts de dépôt, étape « Dépôt » : lieu de référence de la liste. */
+.position-depot {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 12px;
+  font-size: 13.5px;
+}
+
+.position-depot__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
 }

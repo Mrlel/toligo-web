@@ -1,4 +1,3 @@
-import { useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { CircleCheck, House } from 'lucide-react';
 
@@ -17,37 +16,26 @@ import {
   useRetour,
 } from '../../composants';
 import { Routes } from '../../commun/routes';
+import { useSession } from '../../session/Session';
 import { afficher as afficherTelephone } from '../../utils/telephone';
-import { listerAdresses } from '../adresses/api';
 import { etapesEnvoi, useEnvoi } from './EtatEnvoi';
 import './envoi.css';
 
 /**
- * Maquette A-Envoi-Adresses (étape 1) : adresse de l'expéditeur et
- * destinataire (un seul par commande, workflow V3.3).
+ * Maquette A-Envoi-Adresses (étape 1) : l'expéditeur et le destinataire (un
+ * seul par commande, workflow V3.3).
  *
- * L'adresse de l'expéditeur sert à proposer les entrepôts de dépôt les plus
- * proches : plus aucun livreur ne vient chercher le colis.
+ * Revue du 14/12/2026 : l'expéditeur est le titulaire du compte et apporte
+ * lui-même ses colis ; il n'a plus d'adresse à choisir. L'entrepôt de dépôt
+ * se choisit à l'étape « Dépôt ».
  */
 export default function EnvoiAdressesPage() {
   const naviguer = useNavigate();
   const retour = useRetour();
   const confirmer = useConfirmation();
-  const { brouillon, choisirCollecte, definirInstructions, reinitialiser } = useEnvoi();
-  const { collecte, destinataires } = brouillon;
-
-  // Propose l'adresse par défaut du carnet comme adresse d'expédition.
-  useEffect(() => {
-    if (collecte) return;
-    listerAdresses()
-      .then((adresses) => {
-        if (adresses.length > 0) choisirCollecte(adresses[0]);
-      })
-      .catch(() => {
-        // Le client choisira lui-même son adresse.
-      });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  const { profil } = useSession();
+  const { brouillon, definirInstructions, reinitialiser } = useEnvoi();
+  const { destinataires } = brouillon;
 
   async function quitter() {
     if (destinataires.length > 0) {
@@ -70,7 +58,7 @@ export default function EnvoiAdressesPage() {
       entete={<EnTete titre="Nouvel envoi" fermer gris onRetour={quitter} />}
       pied={
         <PiedDAction arrondi>
-          <Bouton disabled={!collecte || destinataires.length === 0} onClick={() => naviguer(Routes.envoiColis)}>
+          <Bouton disabled={destinataires.length === 0} onClick={() => naviguer(Routes.envoiColis)}>
             Continuer
           </Bouton>
         </PiedDAction>
@@ -89,14 +77,11 @@ export default function EnvoiAdressesPage() {
             </span>
           }
           etiquette="Expéditeur"
-          titre={collecte?.libelle ?? 'Votre adresse'}
-          lignes={
-            collecte
-              ? [collecte.adresse, `${collecte.nomContact} · ${afficherTelephone(collecte.telephone)}`]
-              : ['Choisissez votre adresse']
-          }
-          action={collecte ? 'Changer' : 'Choisir'}
-          onAction={() => naviguer(Routes.envoiCollecte)}
+          titre={profil?.nomComplet ?? 'Vous'}
+          lignes={[
+            ...(profil?.telephone ? [afficherTelephone(profil.telephone)] : []),
+            'Vous déposez vos colis dans un entrepôt Tôligo',
+          ]}
         />
         {destinataires.map((destinataire, i) => (
           <Arret
@@ -155,7 +140,7 @@ function Arret({ rond, etiquette, titre, lignes, action, onAction, adresseValide
           ),
         )}
       </div>
-      <PetitBouton onClick={onAction}>{action}</PetitBouton>
+      {action && <PetitBouton onClick={onAction}>{action}</PetitBouton>}
     </div>
   );
 }

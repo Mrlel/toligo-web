@@ -24,7 +24,7 @@ export default function EnvoiColisPage() {
   const formats = useDonnees(listerFormats, []);
 
   const destinataire = brouillon.destinataires[0];
-  if (!destinataire || !brouillon.collecte) return <Navigate to={Routes.envoi} replace />;
+  if (!destinataire) return <Navigate to={Routes.envoi} replace />;
 
   const { nbColis } = brouillon;
   const fourchette = fourchetteDesFormats(formats.donnees, nbColis);
