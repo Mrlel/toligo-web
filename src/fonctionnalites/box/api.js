@@ -45,6 +45,9 @@ function versLocation(json) {
     objetCategorie: lireObjet(objet.type_objet).libelle ?? null,
     caisseId: box.id ?? null,
     caisseNumero: box.numero !== undefined && box.numero !== null ? String(box.numero) : null,
+    // Format reserve (14/12/2026) : le serveur attribue le box de ce format.
+    formatId: lireObjet(json.format).id ?? null,
+    formatLibelle: lireObjet(json.format).libelle ?? null,
     entrepotNom: entrepot.nom ?? null,
     entrepotLatitude: lireNombre(entrepot.latitude),
     entrepotLongitude: lireNombre(entrepot.longitude),
@@ -65,30 +68,27 @@ export function libelleDuree(heures) {
   return heures >= 72 && heures % 24 === 0 ? `${heures / 24} jours` : `${heures} h`;
 }
 
-/** Box disponible pour une recherche, avec son prix total. */
-function versBoxProposee(json) {
-  const box = lireObjet(json.box);
-  const dimensions = lireObjet(box.dimensions);
+/**
+ * Format de box proposé pour une période (14/12/2026) : dimensions
+ * intérieures, exemple d'objet, prix par heure et total. `disponible` est faux
+ * quand tous les box du format sont pris.
+ */
+function versFormat(json) {
+  const dimensions = lireObjet(json.dimensions);
   const longueur = lireNombre(dimensions.longueur) ?? 0;
   const largeur = lireNombre(dimensions.largeur) ?? 0;
   const hauteur = lireNombre(dimensions.hauteur) ?? 0;
-
-  // Lettre de taille, d'après le volume : S jusqu'à 120 L, M jusqu'à 250 L,
-  // L jusqu'à 500 L, XL au-delà.
-  const litres = (longueur * largeur * hauteur) / 1000;
-  const taille = litres <= 120 ? 'S' : litres <= 250 ? 'M' : litres <= 500 ? 'L' : 'XL';
-
   return {
-    id: box.id,
-    numero: box.numero !== undefined && box.numero !== null ? String(box.numero) : '',
-    longueur,
-    largeur,
-    hauteur,
+    id: json.id,
+    libelle: json.libelle ?? '',
+    description: json.description ?? null,
+    exemple: json.exemple ?? null,
     dimensions: `${Math.round(longueur)} × ${Math.round(largeur)} × ${Math.round(hauteur)} cm`,
-    taille,
-    poidsMax: lireNombre(box.poids),
-    prixParHeure: lireNombre(box.prix_par_heure) ?? 0,
-    prixTotal: lireNombre(json.price) ?? 0,
+    poidsMax: lireNombre(json.poids_max_kg),
+    image: json.url_image ?? null,
+    prixParHeure: lireNombre(json.prix_par_heure) ?? 0,
+    prixTotal: lireNombre(json.montant) ?? 0,
+    disponible: lireBooleen(json.disponible),
   };
 }
 
@@ -110,57 +110,35 @@ export async function typesObjets() {
   return lireListe(await api.get('/types-objets')).map((json) => ({ id: json.id, libelle: json.libelle ?? '' }));
 }
 
-/** Estimation des dimensions d'un objet à partir de 1 à 3 photos (fichiers). */
-export async function estimerDimensions(photos) {
-  const formulaire = new FormData();
-  photos.forEach((photo) => formulaire.append('images[]', photo));
-  const json = lireObjet(await api.postFormulaire('/client/objets/analyser-image', formulaire));
-  return {
-    longueur: lireNombre(json.longueur) ?? 0,
-    largeur: lireNombre(json.largeur) ?? 0,
-    hauteur: lireNombre(json.hauteur) ?? 0,
-  };
-}
-
-/** Dimensions et poids de l'objet, au format attendu par l'API V1. */
-function objetDeclare(recherche) {
-  return {
-    dimensions: { longueur: recherche.longueur, largeur: recherche.largeur, hauteur: recherche.hauteur },
-    poids: recherche.poids,
-  };
+/**
+ * Formats de box de l'entrepôt pour la période. `recherche` : { entrepot,
+ * typeObjet, libelleObjet, debut, fin } (dates en ISO).
+ */
+export async function formatsDisponibles(recherche) {
+  const donnees = lireObjet(
+    await api.post('/client/locations/formats-disponibles', {
+      entrepot_id: recherche.entrepot.id,
+      date_debut: dateApi(new Date(recherche.debut)),
+      date_fin: dateApi(new Date(recherche.fin)),
+    }),
+  );
+  return lireListe(donnees.formats).map(versFormat);
 }
 
 /**
- * Recherche des box adaptées. `recherche` : { entrepot, typeObjet,
- * libelleObjet, longueur, largeur, hauteur, poids, debut, fin } (dates en ISO).
+ * Crée la location d'un format (en attente de paiement) : le serveur attribue
+ * un box libre du format. Renvoie l'adresse de la page GeniusPay.
  */
-export async function rechercherBox(recherche) {
-  const donnees = await api.post('/client/locations/search-caisses', {
-    warehouseid: recherche.entrepot.id,
-    categoryid: recherche.typeObjet.id,
-    libelle_objet: recherche.libelleObjet,
-    ...objetDeclare(recherche),
-    fromDateLocation: dateApi(new Date(recherche.debut)),
-    toDateLocation: dateApi(new Date(recherche.fin)),
-  });
-  return lireListe(donnees).map(versBoxProposee);
-}
-
-/**
- * Crée la location (en attente de paiement). Renvoie l'adresse de la page
- * GeniusPay. Les dimensions repartent avec la réservation : le serveur
- * revérifie que la box choisie contient bien l'objet.
- */
-export async function reserverBox(recherche, box) {
+export async function reserverFormat(recherche, format) {
   const donnees = await api.post('/client/locations', {
-    caisse_id: box.id,
-    category_id: recherche.typeObjet.id,
+    entrepot_id: recherche.entrepot.id,
+    format_box_id: format.id,
+    type_objet_id: recherche.typeObjet.id,
     libelle_objet: recherche.libelleObjet,
-    ...objetDeclare(recherche),
-    fromDateLocation: dateApi(new Date(recherche.debut)),
-    toDateLocation: dateApi(new Date(recherche.fin)),
+    date_debut: dateApi(new Date(recherche.debut)),
+    date_fin: dateApi(new Date(recherche.fin)),
   });
-  // L'API V1 renvoie directement l'adresse (texte), parfois dans un objet.
+  // L'API renvoie directement l'adresse (texte), parfois dans un objet.
   if (typeof donnees === 'string') return donnees;
   const url = lireObjet(donnees).checkout_url ?? lireObjet(donnees).url;
   if (!url) throw new ApiErreur("La page de paiement n'a pas pu être ouverte. Réessayez.", { statut: 500 });

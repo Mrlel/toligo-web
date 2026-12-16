@@ -1,6 +1,6 @@
 import { useCallback, useState } from 'react';
 import { Navigate, useLocation, useNavigate } from 'react-router-dom';
-import { Lock, Luggage, Package } from 'lucide-react';
+import { Archive, Lock, Luggage, Package } from 'lucide-react';
 
 import {
   Bouton,
@@ -18,25 +18,28 @@ import {
 import { Routes } from '../../commun/routes';
 import { jourEtHeure, majuscule, prix } from '../../utils/formatage';
 import { AttentePaiement, fermerOnglet, ouvrirPagePaiement, preparerOngletPaiement, verifierPaiement } from '../paiement/paiement';
-import { libelleDuree, listerLocations, nomCourt, reserverBox } from './api';
+import { libelleDuree, listerLocations, nomCourt, reserverFormat } from './api';
 import './box.css';
 
 /**
- * Maquette A-Box-Choix (étape 2 sur 2) : choix de la box et paiement.
- * La recherche et les box proposées arrivent de l'écran « Que stockez-vous ? ».
+ * Maquette A-Box-Choix (étape 2 sur 2) : choix du format de box et paiement
+ * (14/12/2026). Le client voit les dimensions intérieures et un exemple d'objet
+ * de chaque format ; le serveur lui attribue un box libre du format, dont le
+ * numéro s'affiche avec la confirmation. La recherche et les formats arrivent
+ * de l'écran « Que stockez-vous ? ».
  */
 export default function BoxChoixPage() {
   const { state } = useLocation();
   if (!state?.recherche) return <Navigate to={Routes.entrepots} replace />;
-  return <ChoixBox recherche={state.recherche} boxes={state.boxes ?? []} />;
+  return <ChoixFormat recherche={state.recherche} formats={state.formats ?? []} />;
 }
 
-function ChoixBox({ recherche, boxes }) {
+function ChoixFormat({ recherche, formats }) {
   const naviguer = useNavigate();
   const retour = useRetour(Routes.entrepots);
   const { afficherMessage, afficherErreur } = useMessages();
 
-  const [choisie, setChoisie] = useState(boxes[0] ?? null);
+  const [choisie, setChoisie] = useState(formats.find((format) => format.disponible) ?? null);
   const [urlPaiement, setUrlPaiement] = useState(null);
   const [enCours, setEnCours] = useState(false);
 
@@ -49,7 +52,7 @@ function ChoixBox({ recherche, boxes }) {
     setEnCours(true);
     try {
       // Une fois la réservation créée, on garde la même page de paiement.
-      const url = urlPaiement ?? (await reserverBox(recherche, choisie));
+      const url = urlPaiement ?? (await reserverFormat(recherche, choisie));
       setUrlPaiement(url);
       if (!ouvrirPagePaiement(url, onglet)) {
         afficherMessage("Impossible d'ouvrir la page de paiement. Autorisez les fenêtres pop-up pour ce site.");
@@ -62,11 +65,11 @@ function ChoixBox({ recherche, boxes }) {
     }
   }
 
-  /** Vrai quand la location créée pour cette box et cette période est payée. */
+  /** Vrai quand la location créée pour ce format et cette période est payée. */
   const estPayee = useCallback(async () => {
     const locations = await listerLocations();
     const location = locations.find(
-      (l) => l.caisseId === choisie?.id && l.debut && Math.abs(l.debut.getTime() - debut.getTime()) < 60000,
+      (l) => l.formatId === choisie?.id && l.debut && Math.abs(l.debut.getTime() - debut.getTime()) < 60000,
     );
     if (!location) return false;
     if (location.estActive || (await verifierPaiement(location.paiementReference))) {
@@ -76,12 +79,12 @@ function ChoixBox({ recherche, boxes }) {
     return false;
   }, [choisie, debut.getTime(), naviguer]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const nombre = boxes.length;
+  const nombre = formats.length;
 
   return (
     <Page
-      titre="Choisissez votre box"
-      entete={<EnTete titre="Choisissez votre box" sousTitre={`${nomCourt(recherche.entrepot.nom)} · étape 2 sur 2`} repli={Routes.entrepots} />}
+      titre="Choisissez votre format"
+      entete={<EnTete titre="Choisissez votre format" sousTitre={`${nomCourt(recherche.entrepot.nom)} · étape 2 sur 2`} repli={Routes.entrepots} />}
       pied={
         choisie &&
         !urlPaiement && (
@@ -94,12 +97,11 @@ function ChoixBox({ recherche, boxes }) {
         )
       }
     >
-      {/* Rappel de l'objet : « Valise cabine · 55 × 40 × 25 cm · 24 h  Modifier ». */}
+      {/* Rappel de l'objet : « Valise cabine · 24 h  Modifier ». */}
       <div className="encadre-info" style={{ alignItems: 'center', color: 'var(--encre)', padding: '6px 4px 6px 12px' }}>
         <Luggage size={18} />
         <span className="extensible" style={{ fontSize: 13.5 }}>
-          <strong>{recherche.libelleObjet}</strong> · {Math.round(recherche.longueur)} × {Math.round(recherche.largeur)} ×{' '}
-          {Math.round(recherche.hauteur)} cm · {libelleDuree(heures)}
+          <strong>{recherche.libelleObjet}</strong> · {libelleDuree(heures)}
         </span>
         {!urlPaiement && (
           <button type="button" className="lien" onClick={retour}>
@@ -109,38 +111,47 @@ function ChoixBox({ recherche, boxes }) {
       </div>
 
       {nombre === 0 ? (
-        <VueVide
-          titre="Aucune box disponible"
-          message="Essayez une autre période, un autre entrepôt ou des dimensions plus petites."
-          icone={Package}
-        />
+        <VueVide titre="Aucun box à louer ici" message="Cet entrepôt ne propose pas encore de box. Essayez un autre entrepôt." icone={Package} />
       ) : (
         <>
           <p className="texte-secondaire" style={{ fontSize: 13.5, margin: '14px 0 10px' }}>
-            {nombre} box adaptée{nombre > 1 ? 's' : ''} à votre objet
+            Choisissez le format où votre objet tient.
           </p>
           <Cascade className="pile" style={{ gap: 8 }}>
-            {boxes.map((box) => (
+            {formats.map((format) => (
               <Option
-                key={box.id}
-                choisie={box.id === choisie?.id}
+                key={format.id}
+                choisie={format.id === choisie?.id}
                 indicateur={false}
-                desactivee={Boolean(urlPaiement) && box.id !== choisie?.id}
-                onClick={() => !urlPaiement && setChoisie(box)}
+                desactivee={!format.disponible || (Boolean(urlPaiement) && format.id !== choisie?.id)}
+                onClick={() => format.disponible && !urlPaiement && setChoisie(format)}
               >
                 <div className="rangee" style={{ gap: 12 }}>
-                  <span className="lettre-box">{box.taille}</span>
+                  {format.image ? (
+                    <img className="format-box__image" src={format.image} alt="" />
+                  ) : (
+                    <span className="lettre-box" aria-hidden="true">
+                      <Archive size={20} />
+                    </span>
+                  )}
                   <div className="extensible">
-                    <p style={{ fontSize: 15, fontWeight: 700 }}>BOX-{box.numero}</p>
+                    <p style={{ fontSize: 15, fontWeight: 700 }}>{format.libelle}</p>
                     <p className="texte-secondaire" style={{ fontSize: 12.5, marginTop: 2 }}>
-                      {[box.dimensions, box.poidsMax !== null ? `${Math.round(box.poidsMax)} kg max` : null, `${prix(box.prixParHeure)}/h`]
+                      {[format.dimensions, format.poidsMax !== null ? `${Math.round(format.poidsMax)} kg max` : null, `${prix(format.prixParHeure)}/h`]
                         .filter(Boolean)
                         .join(' · ')}
                     </p>
+                    {format.exemple && (
+                      <p className="format-box__exemple">{format.exemple}</p>
+                    )}
                   </div>
-                  <span className="titre" style={{ fontSize: 15 }}>
-                    {prix(box.prixTotal)}
-                  </span>
+                  {format.disponible ? (
+                    <span className="titre" style={{ fontSize: 15 }}>
+                      {prix(format.prixTotal)}
+                    </span>
+                  ) : (
+                    <span className="format-box__complet">Complet</span>
+                  )}
                 </div>
               </Option>
             ))}
@@ -169,7 +180,7 @@ function ChoixBox({ recherche, boxes }) {
               </Carte>
               <div style={{ marginTop: 14 }}>
                 <EncadreInfo icone={Lock}>
-                  Après le paiement, votre code d'accès au box vous est envoyé par notification et par SMS.
+                  Après le paiement, le numéro de votre box et son code d'accès vous sont envoyés par notification et par SMS.
                 </EncadreInfo>
               </div>
             </>

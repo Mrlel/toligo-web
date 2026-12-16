@@ -58,7 +58,7 @@ export default function BoxConfirmeePage() {
               <Carte style={{ padding: 16, marginTop: 22 }}>
                 <div className="pile" style={{ gap: 14 }}>
                   <Etape etat="fait" libelle="Paiement reçu" valeur={prix(l.montant)} />
-                  <Etape etat="fait" libelle="Box réservé à votre nom" valeur={l.boxLibelle} />
+                  <Etape etat="fait" libelle="Box réservé à votre nom" valeur={[l.boxLibelle, l.formatLibelle].filter(Boolean).join(' · ')} />
                   <Etape etat={codePret ? 'fait' : 'en-cours'} libelle={codePret ? "Code d'accès prêt" : "Code d'accès en préparation"} />
                   <Etape
                     etat={codePret ? 'fait' : 'a-venir'}

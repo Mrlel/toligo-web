@@ -115,76 +115,6 @@
   font-weight: 600;
 }
 
-.estimation-photo {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 12px 14px;
-  border-radius: var(--rayon-option);
-  background: var(--surface-alt);
-  cursor: pointer;
-}
-
-.estimation-photo:hover {
-  background: #ebebed;
-}
-
-.estimation-photo__icone {
-  flex: none;
-  display: grid;
-  place-items: center;
-  width: 40px;
-  height: 40px;
-  border-radius: 16px;
-  background: var(--encre);
-  color: var(--blanc);
-}
-
-.dimensions {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 8px;
-}
-
-.case-dimension {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  padding: 8px 10px;
-  border: 1px solid var(--separateur);
-  border-radius: 16px;
-}
-
-.case-dimension:focus-within {
-  border-color: var(--encre);
-  box-shadow: inset 0 0 0 1px var(--encre);
-}
-
-.case-dimension--facultative {
-  border-style: dashed;
-  border-color: var(--gris-rond);
-}
-
-.case-dimension--erreur {
-  border: 1.5px solid var(--erreur);
-}
-
-.case-dimension span {
-  font-size: 11.5px;
-  color: var(--texte-secondaire);
-}
-
-.case-dimension input {
-  width: 100%;
-  min-width: 0;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  font-size: 16px;
-  font-weight: 600;
-  outline: none;
-}
-
 .periode__ligne {
   display: flex;
   align-items: center;
@@ -413,4 +343,25 @@
   font-weight: 600;
   letter-spacing: 4px;
   text-align: center;
+}
+
+/* Choix du format de box (14/12/2026). */
+.format-box__image {
+  width: 44px;
+  height: 44px;
+  flex: none;
+  border-radius: 12px;
+  object-fit: cover;
+}
+
+.format-box__exemple {
+  margin-top: 2px;
+  color: var(--info);
+  font-size: 12.5px;
+}
+
+.format-box__complet {
+  color: var(--texte-secondaire);
+  font-size: 13px;
+  font-weight: 600;
 }
