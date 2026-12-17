@@ -1,21 +1,19 @@
 import { useRef, useState } from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
-import { HandCoins, Package, Store, Truck, Warehouse } from 'lucide-react';
+import { Check, HandCoins, Info, Package, Store, Truck, Warehouse } from 'lucide-react';
 
-import { BarreEtapes, Bouton, Carte, EnTete, Option, Page, PiedDAction, useMessages } from '../../composants';
+import { BarreEtapes, Bouton, Carte, EnTete, Page, PiedDAction, useMessages } from '../../composants';
 import { Routes } from '../../commun/routes';
 import { useSession } from '../../session/Session';
-import { distance, prenom, prix } from '../../utils/formatage';
+import { prenom } from '../../utils/formatage';
 import { libelleModeReception } from './api';
-import { fourchetteLisible } from './ColisCommun';
 import { etapesEnvoi, useEnvoi } from './EtatEnvoi';
 import './envoi.css';
 
 /**
- * Dernière étape (mise à jour du 26/11/2026) : récapitulatif, estimation du
- * prix, choix du mode de paiement, puis confirmation de l'envoi. Les tarifs
- * indicatifs par format ne sont plus repris ici : seule l'estimation globale
- * reste (la grille est montrée à l'étape « Colis »).
+ * Dernière étape (mise à jour du 26/11/2026) : récapitulatif, choix du mode
+ * de paiement, puis confirmation de l'envoi. Ni estimation ni prix par format
+ * depuis le 17/12/2026 : le prix n'est annoncé qu'au dépôt.
  *
  * Plus de paiement en ligne ni de photo : le prix réel est fixé au comptoir de
  * l'entrepôt, après la pesée et la mesure de chaque colis, et l'expéditeur
@@ -57,11 +55,10 @@ export default function EnvoiRecapPage() {
     }
   }
 
-
   return (
     <Page
       titre="Nouvel envoi"
-      entete={<EnTete titre="Nouvel envoi" gris repli={Routes.envoiReception} />}
+      entete={<EnTete titre="Nouvel envoi" gris repli={Routes.envoiColis} />}
       pied={
         <PiedDAction arrondi>
           <Bouton enCours={enCours} onClick={valider}>
@@ -94,47 +91,32 @@ export default function EnvoiRecapPage() {
         </div>
       </Carte>
 
-      <Carte style={{ padding: 16, marginTop: 14 }}>
-        {(devis?.montantSupplement ?? 0) > 0 && (
-          <div className="rangee" style={{ gap: 10, fontSize: 14, marginBottom: 10 }}>
-            <span className="extensible texte-secondaire">
-              {libelleModeReception(commande.modeReception)}
-              {devis?.distanceKm != null ? ` · ${distance(devis.distanceKm)}` : ''}
-            </span>
-            <span style={{ fontWeight: 700 }}>+ {prix(devis.montantSupplement)}</span>
-          </div>
-        )}
-        <div className="estimation">
-          <h3>Estimation</h3>
-          <strong>{devis ? fourchetteLisible(devis.estimation) : '—'}</strong>
-        </div>
-        <p className="envoi__note" style={{ marginTop: 6 }}>
-          Prix final fixé à la pesée, au dépôt.
-        </p>
-      </Carte>
+      <p className="envoi__note">Le prix est fixé au dépôt, après la pesée de vos colis.</p>
 
       <h2 style={{ fontSize: 16, margin: '18px 0 10px' }}>Qui paie ?</h2>
-      <div className="pile" style={{ gap: 8 }}>
-        <OptionReglement
+      <div className="tuiles-choix tuiles-choix--deux" role="radiogroup" aria-label="Qui paie">
+        <TuileReglement
           icone={Store}
           titre="Je paie au dépôt"
           detail="Espèces ou Mobile Money"
           choisie={surPlace}
           onClick={() => choisirModeReglement('sur_place')}
         />
-        <OptionReglement
+        <TuileReglement
           icone={HandCoins}
-          titre="Paiement à la livraison"
-          detail={
-            aLaLivraisonPossible
-              ? `${prenom(commande.destinataireNom)} paie à la remise`
-              : (profil?.motifPaiementALaLivraison ?? 'Indisponible pour votre compte')
-          }
+          titre="À la livraison"
+          detail={aLaLivraisonPossible ? `${prenom(commande.destinataireNom)} paie à la remise` : 'Indisponible'}
           choisie={!surPlace}
           desactivee={!aLaLivraisonPossible}
           onClick={() => choisirModeReglement('a_la_livraison')}
         />
       </div>
+      {!aLaLivraisonPossible && (
+        <p className="tuile-choix-detail">
+          <Info size={16} aria-hidden="true" />
+          <span>{profil?.motifPaiementALaLivraison ?? 'Le paiement à la livraison n’est pas disponible pour votre compte.'}</span>
+        </p>
+      )}
       {!surPlace && <p className="envoi__note">Après 2 refus de payer, le colis vous revient (frais de retour à votre charge).</p>}
       <p className="envoi__note">Vous pourrez encore changer d’avis au dépôt, une fois le prix réel annoncé.</p>
     </Page>
@@ -174,23 +156,27 @@ function ArretRecap({ repere, etiquette, titre, detail, dernier }) {
   );
 }
 
-/** Option « Je paie au dépôt » / « Paiement à la livraison ». */
-function OptionReglement({ icone: Icone, titre, detail, choisie, desactivee = false, onClick }) {
+/** Tuile « Je paie au dépôt » / « À la livraison ». */
+function TuileReglement({ icone: Icone, titre, detail, choisie, desactivee = false, onClick }) {
   return (
-    <Option choisie={choisie} desactivee={desactivee} onClick={onClick}>
-      <div className="rangee" style={{ gap: 12 }}>
-        <span className={`rond-icone${choisie ? ' rond-icone--noir' : ''}`}>
-          <Icone size={19} />
+    <button
+      type="button"
+      role="radio"
+      aria-checked={choisie}
+      disabled={desactivee}
+      className={`tuile-choix${choisie ? ' tuile-choix--choisie' : ''}`}
+      onClick={onClick}
+    >
+      <span className="tuile-choix__image">
+        <Icone strokeWidth={1.6} aria-hidden="true" />
+      </span>
+      <span className="tuile-choix__libelle">{titre}</span>
+      <span className="tuile-choix__detail">{detail}</span>
+      {choisie && (
+        <span className="tuile-choix__coche" aria-hidden="true">
+          <Check size={13} strokeWidth={3} />
         </span>
-        <div className="extensible">
-          <p className="demi-gras" style={{ fontSize: 15 }}>
-            {titre}
-          </p>
-          <p className="texte-secondaire" style={{ fontSize: 12.5, marginTop: 2, lineHeight: 1.35 }}>
-            {detail}
-          </p>
-        </div>
-      </div>
-    </Option>
+      )}
+    </button>
   );
 }

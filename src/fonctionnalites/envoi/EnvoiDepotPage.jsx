@@ -58,16 +58,16 @@ export default function EnvoiDepotPage() {
   return (
     <Page
       titre="Nouvel envoi"
-      entete={<EnTete titre="Nouvel envoi" gris repli={Routes.envoiColis} />}
+      entete={<EnTete titre="Nouvel envoi" gris repli={Routes.envoi} />}
       pied={
         <PiedDAction arrondi>
-          <Bouton disabled={!brouillon.depot?.site} onClick={() => naviguer(Routes.envoiReception)}>
+          <Bouton disabled={!brouillon.depot?.site} onClick={() => naviguer(Routes.envoiColis)}>
             Continuer
           </Bouton>
         </PiedDAction>
       }
     >
-      <BarreEtapes etapes={etapesEnvoi(brouillon)} courante={2} />
+      <BarreEtapes etapes={etapesEnvoi(brouillon)} courante={1} />
       <h2 className="envoi__question" style={{ marginTop: 12 }}>
         Où déposez-vous vos colis ?
       </h2>

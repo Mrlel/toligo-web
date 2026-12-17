@@ -9,11 +9,11 @@ import { confirmerCommande, creerCommande, devisCommande, remplacerCommande } fr
  * Mise à jour du 26/11/2026 : le client n'indique plus que le NOMBRE de colis.
  * Le gestionnaire de l'entrepôt les pèse et les mesure au comptoir : c'est là
  * que le format et le prix réel sont fixés, et l'expéditeur les accepte sur
- * place. Dans l'application, le prix n'est qu'une estimation tirée
- * de la grille des formats.
+ * place. Le parcours n'affiche aucun prix (17/12/2026) : le devis du
+ * serveur sert à vérifier la commande et à relire le nombre de colis.
  *
- * Le brouillon n'est créé sur le serveur qu'en quittant l'étape « Réception »,
- * car le mode de réception fait partie de la commande. En attendant, la saisie
+ * Le brouillon n'est créé sur le serveur qu'en quittant l'étape « Colis » (qui
+ * porte aussi le mode de réception, partie de la commande). En attendant, la saisie
  * est gardée dans l'onglet du navigateur (sessionStorage) : elle survit à un
  * rechargement de la page.
  *
@@ -30,7 +30,7 @@ import { confirmerCommande, creerCommande, devisCommande, remplacerCommande } fr
  * - positionDepot : lieu autour duquel chercher les entrepôts { nom, latitude, longitude } ;
  * - depot : entrepôt de dépôt choisi { site } (obligatoire pour continuer) ;
  * - modeReception : `retrait_station`, `livraison_domicile` ou `box_stockage` ;
- * - commande : brouillon créé sur le serveur (null avant l'étape « Réception ») ;
+ * - commande : brouillon créé sur le serveur (null avant la fin de l'étape « Colis ») ;
  * - envoye : dernière saisie envoyée au serveur (texte JSON), pour ne pas la
  *   renvoyer quand rien n'a changé ;
  * - devis : grille indicative et estimation calculées par le serveur ;
@@ -71,19 +71,6 @@ function lireBrouillon() {
 
 // --- Lectures utiles aux écrans ---
 
-/**
- * Fourchette indicative avant le devis du serveur : tous les colis au plus
- * petit format, ou tous au plus grand. Hors supplément du mode de réception.
- *
- * @param {Array<{prix: number}>} formats Formats actifs.
- * @returns {{min: number, max: number} | null}
- */
-export function fourchetteDesFormats(formats, nbColis) {
-  const prixListe = (formats ?? []).map((f) => f.prix).filter((p) => p > 0);
-  if (prixListe.length === 0) return null;
-  return { min: nbColis * Math.min(...prixListe), max: nbColis * Math.max(...prixListe) };
-}
-
 /** Rang d'un destinataire dans l'envoi (0, 1...) : il fixe la couleur de son avatar. */
 export function rangDestinataire(brouillon, nom) {
   const rang = brouillon.destinataires.findIndex((d) => d.nom === nom);
@@ -92,7 +79,9 @@ export function rangDestinataire(brouillon, nom) {
 
 /** Étapes affichées en haut du parcours. */
 export function etapesEnvoi() {
-  return ['Trajet', 'Colis', 'Dépôt', 'Remise', 'Valider'];
+  // Parcours en 4 étapes (17/12/2026) : « Colis » réunit le nombre de colis et
+  // le mode de remise, après le choix de l'entrepôt.
+  return ['Trajet', 'Dépôt', 'Colis', 'Valider'];
 }
 
 /** Corps de POST /client/commandes : entrepôt, destinataire, mode et nombre de colis. */

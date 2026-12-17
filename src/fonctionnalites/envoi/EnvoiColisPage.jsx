@@ -1,59 +1,78 @@
+import { useState } from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
-import { Minus, Plus } from 'lucide-react';
+import { Check, Info, Minus, Plus } from 'lucide-react';
 
-import { BarreEtapes, Bouton, Cascade, EnTete, Page, PiedDAction, VueDonnees } from '../../composants';
-import { dimensionsLisibles, listerFormats, poidsLisible } from '../../commun/formats';
+import { BarreEtapes, Bouton, EnTete, Illustration, Page, PiedDAction, useMessages } from '../../composants';
 import { Routes } from '../../commun/routes';
 import { prenom } from '../../utils/formatage';
-import { useDonnees } from '../../utils/useDonnees';
-import { CarteTarif, fourchetteLisible } from './ColisCommun';
-import { etapesEnvoi, fourchetteDesFormats, NB_MAX_COLIS, useEnvoi } from './EtatEnvoi';
+import { MODES_RECEPTION, refusDuLieuDeDepot } from './api';
+import { etapesEnvoi, NB_MAX_COLIS, useEnvoi } from './EtatEnvoi';
 import './envoi.css';
 
+// Illustrations 3D de public/illustrations, une par mode de remise.
+const ILLUSTRATIONS = {
+  retrait_station: 'etagere',
+  livraison_domicile: 'camion',
+  box_stockage: 'coffre',
+};
+
 /**
- * Étape « Colis » (mise à jour du 26/11/2026) : le client annonce seulement le
- * nombre de colis. Il ne choisit plus de format.
+ * Étape « Colis » (parcours en 4 étapes, 17/12/2026) : le nombre de colis et
+ * la façon dont le destinataire les reçoit, sur un seul écran (anciennes
+ * étapes « Colis » et « Remise »).
  *
- * Au dépôt, le gestionnaire de l'entrepôt pèse et mesure chaque colis : le
- * format et le prix réel en découlent. La grille affichée ici n'est qu'une
- * indication, pour que le client sache à quoi s'attendre.
+ * Le client annonce seulement le nombre de colis : le gestionnaire de
+ * l'entrepôt les pèse et les mesure au dépôt, ce qui fixe le format et le prix
+ * réel. La grille indicative des prix est montrée au récapitulatif.
+ *
+ * En continuant, le brouillon est créé (ou remplacé) sur le serveur, qui
+ * choisit la station d'arrivée et calcule l'estimation. S'il refuse le mode
+ * (adresse trop loin, tarif pas encore fixé), son message s'affiche ici ; un
+ * refus qui porte sur le lieu de dépôt renvoie à l'étape « Dépôt ».
  */
 export default function EnvoiColisPage() {
   const naviguer = useNavigate();
-  const { brouillon, definirNbColis } = useEnvoi();
-  const formats = useDonnees(listerFormats, []);
+  const { afficherErreur } = useMessages();
+  const { brouillon, definirNbColis, choisirModeReception, enregistrerBrouillon } = useEnvoi();
+  const [enCours, setEnCours] = useState(false);
 
   const destinataire = brouillon.destinataires[0];
   if (!destinataire) return <Navigate to={Routes.envoi} replace />;
+  // L'entrepôt de dépôt est obligatoire (revue du 14/12/2026).
+  if (!brouillon.depot?.site) return <Navigate to={Routes.envoiDepot} replace />;
 
   const { nbColis } = brouillon;
-  const fourchette = fourchetteDesFormats(formats.donnees, nbColis);
+  const modeChoisi = MODES_RECEPTION.find((mode) => mode.code === brouillon.modeReception);
+
+  async function continuer() {
+    setEnCours(true);
+    try {
+      await enregistrerBrouillon();
+      naviguer(Routes.envoiRecap);
+    } catch (erreur) {
+      afficherErreur(erreur);
+      // §9.1 : station hors zone, site détaché… se corrige à l'étape « Dépôt ».
+      if (refusDuLieuDeDepot(erreur)) naviguer(Routes.envoiDepot);
+    } finally {
+      setEnCours(false);
+    }
+  }
 
   return (
     <Page
       titre="Nouvel envoi"
-      entete={<EnTete titre="Nouvel envoi" gris repli={Routes.envoi} />}
+      entete={<EnTete titre="Nouvel envoi" gris repli={Routes.envoiDepot} />}
       pied={
-        <PiedDAction
-          arrondi
-          entete={
-            <>
-              <span className="extensible texte-secondaire" style={{ fontSize: 13.5 }}>
-                {nbColis} colis · estimation
-              </span>
-              <span className="titre" style={{ fontSize: 18 }}>
-                {fourchette ? fourchetteLisible(fourchette) : '—'}
-              </span>
-            </>
-          }
-        >
-          <Bouton onClick={() => naviguer(Routes.envoiDepot)}>Continuer</Bouton>
+        <PiedDAction arrondi>
+          <Bouton enCours={enCours} onClick={continuer}>
+            Continuer
+          </Bouton>
         </PiedDAction>
       }
     >
-      <BarreEtapes etapes={etapesEnvoi(brouillon)} courante={1} />
+      <BarreEtapes etapes={etapesEnvoi(brouillon)} courante={2} />
       <h2 className="envoi__question" style={{ marginTop: 12 }}>
-        Combien de colis envoyez-vous ?
+        Combien de colis envoyez-vous ?
       </h2>
       <p className="envoi__sous-titre">Pour {prenom(destinataire.nom)}</p>
 
@@ -90,27 +109,44 @@ export default function EnvoiColisPage() {
           <Plus size={22} />
         </button>
       </div>
-
-      <p className="etiquette-section" style={{ margin: '22px 0 10px', fontSize: 13, letterSpacing: 0.6 }}>
-        Prix par colis
-      </p>
-      <VueDonnees etat={formats}>
-        {(liste) => (
-          <Cascade className="grille-tarifs">
-            {liste.map((format) => (
-              <CarteTarif
-                key={format.id}
-                format={format}
-                poids={poidsLisible(format.poidsMaxKg)}
-                dimensions={dimensionsLisibles(format.dimensions)}
-                montant={format.prix}
-              />
-            ))}
-          </Cascade>
-        )}
-      </VueDonnees>
-
       <p className="envoi__note">Format et prix final fixés à la pesée, au dépôt.</p>
+
+      <h2 className="envoi__question" style={{ marginTop: 26 }}>
+        Comment {prenom(destinataire.nom)} reçoit-il ses colis ?
+      </h2>
+      <div className="tuiles-choix" role="radiogroup" aria-label="Mode de remise">
+        {MODES_RECEPTION.map((mode) => {
+          const choisi = brouillon.modeReception === mode.code;
+          return (
+            <button
+              key={mode.code}
+              type="button"
+              role="radio"
+              aria-checked={choisi}
+              className={`tuile-choix${choisi ? ' tuile-choix--choisie' : ''}`}
+              onClick={() => choisirModeReception(mode.code)}
+            >
+              <span className="tuile-choix__image">
+                <Illustration nom={ILLUSTRATIONS[mode.code]} taille={58} />
+              </span>
+              <span className="tuile-choix__libelle">{mode.libelle}</span>
+              {choisi && (
+                <span className="tuile-choix__coche" aria-hidden="true">
+                  <Check size={13} strokeWidth={3} />
+                </span>
+              )}
+            </button>
+          );
+        })}
+      </div>
+      {modeChoisi && (
+        <p className="tuile-choix-detail" aria-live="polite">
+          <Info size={16} aria-hidden="true" />
+          <span>
+            <strong>{modeChoisi.libelle}</strong> · {modeChoisi.detail}
+          </span>
+        </p>
+      )}
     </Page>
   );
 }

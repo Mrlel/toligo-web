@@ -311,20 +311,6 @@
   color: var(--succes-fonce);
 }
 
-.vignette-format {
-  flex: none;
-  display: grid;
-  place-items: center;
-  width: 62px;
-  height: 62px;
-  border-radius: 18px;
-  background: var(--surface);
-}
-
-.option--choisie .vignette-format {
-  background: var(--blanc);
-}
-
 /* Choix présenté en cartes côte à côte (formats de colis, modes de réception).
    Les cartes passent à la ligne quand la place manque : 2 par ligne sur un
    téléphone, davantage sur un écran large. */
@@ -705,91 +691,6 @@ a.code-suivi {
   color: var(--texte-secondaire);
 }
 
-/* --- Grille indicative des formats : une carte par format, côte à côte ---
-   Deux colonnes sur téléphone : les quatre formats (Enveloppe, Petit, Moyen,
-   Grand) forment un carré 2 × 2, sans carte seule sur sa ligne. Quatre
-   colonnes dès que l'écran le permet. */
-.grille-tarifs {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
-}
-
-@media (min-width: 560px) {
-  .grille-tarifs {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
-}
-
-/* La cascade enveloppe chaque carte : toutes ont la même hauteur. */
-.grille-tarifs > .cascade__element {
-  display: flex;
-}
-
-.carte-tarif {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  padding: 12px 8px 14px;
-  border-radius: var(--rayon-option);
-  border: 1px solid var(--bordure);
-  background: var(--blanc);
-  text-align: center;
-}
-
-.carte-tarif .vignette-format {
-  width: 56px;
-  height: 56px;
-}
-
-.carte-tarif__libelle {
-  margin-top: 8px;
-  font-size: 14.5px;
-  font-weight: 600;
-}
-
-.carte-tarif__prix {
-  margin-top: 4px;
-  font-family: var(--police-titre);
-  font-size: 16px;
-  font-weight: 700;
-  white-space: nowrap;
-}
-
-.carte-tarif__unite {
-  font-size: 11.5px;
-  color: var(--texte-secondaire);
-}
-
-.carte-tarif__detail {
-  margin-top: auto;
-  padding-top: 8px;
-  font-size: 11.5px;
-  line-height: 1.4;
-  color: var(--texte-secondaire);
-}
-
-/* Estimation du récapitulatif : fourchette en grand, sous-titre discret. */
-.estimation {
-  display: flex;
-  align-items: baseline;
-  gap: 12px;
-}
-
-.estimation h3 {
-  flex: 1;
-  font-size: 16px;
-}
-
-.estimation strong {
-  font-family: var(--police-titre);
-  font-size: 21px;
-  font-weight: 600;
-  white-space: nowrap;
-}
-
 /* --- Ce qui se passe au comptoir de l'entrepôt --- */
 .etapes-depot {
   margin: 0;
@@ -831,18 +732,6 @@ a.code-suivi {
   color: var(--texte-secondaire);
 }
 
-/* Distance d'un entrepôt, à droite de l'option. */
-.distance-site {
-  flex: none;
-  margin-left: auto;
-  padding: 4px 10px;
-  border-radius: var(--rayon-pilule);
-  background: var(--surface);
-  font-size: 12.5px;
-  font-weight: 700;
-  white-space: nowrap;
-}
-
 .choix-carte .extensible {
   flex: 1;
 }
@@ -880,6 +769,318 @@ a.code-suivi {
   min-width: 0;
   font-weight: 600;
   text-align: right;
+}
+
+/* --- Tuiles de choix (17/12/2026) : mode de remise (trois tuiles illustrées)
+   et « Qui paie ? » (deux tuiles à icône). Le détail du choix s'affiche dans
+   le bandeau sous les tuiles. */
+.tuiles-choix {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.tuile-choix {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 10px 6px 12px;
+  border: 1.5px solid var(--bordure);
+  border-radius: var(--rayon-option);
+  background: var(--blanc);
+  color: var(--encre);
+  font: inherit;
+  text-align: center;
+  cursor: pointer;
+  transition: border-color 0.18s, background-color 0.18s, box-shadow 0.18s, transform 0.18s;
+}
+
+.tuile-choix:hover {
+  box-shadow: var(--ombre-carte-survol);
+}
+
+.tuile-choix:active {
+  transform: scale(0.98);
+}
+
+.tuile-choix:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.tuile-choix__image {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  border-radius: 16px;
+  background: var(--surface);
+  transition: background-color 0.18s;
+}
+
+.tuile-choix__image .illustration {
+  object-fit: contain;
+  transition: transform 0.25s;
+}
+
+.tuile-choix__libelle {
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+.tuile-choix--choisie {
+  border-color: var(--encre);
+  box-shadow: var(--ombre-flottante);
+}
+
+.tuile-choix--choisie .tuile-choix__image {
+  background: var(--accent-pale);
+}
+
+.tuile-choix--choisie .tuile-choix__image .illustration {
+  transform: scale(1.08);
+}
+
+.tuiles-choix--deux {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.tuiles-choix--deux .tuile-choix__image {
+  aspect-ratio: auto;
+  height: 72px;
+}
+
+/* Variante à icône (pas d'illustration) : même cadre que les images. */
+.tuile-choix__image svg {
+  width: 34px;
+  height: 34px;
+  color: var(--encre);
+  transition: transform 0.25s;
+}
+
+.tuile-choix--choisie .tuile-choix__image svg {
+  color: var(--accent);
+  transform: scale(1.08);
+}
+
+.tuile-choix__detail {
+  margin-top: -4px;
+  color: var(--texte-secondaire);
+  font-size: 11.5px;
+  line-height: 1.3;
+}
+
+.tuile-choix:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+  box-shadow: none;
+  transform: none;
+}
+
+.tuile-choix__coche {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--encre);
+  color: var(--blanc);
+}
+
+.tuile-choix-detail {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin-top: 10px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: var(--surface);
+  color: var(--texte-secondaire);
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.tuile-choix-detail svg {
+  flex: none;
+  margin-top: 1px;
+}
+
+.tuile-choix-detail strong {
+  color: var(--encre);
+  font-weight: 600;
+}
+
+/* --- Choix de l'entrepôt de dépôt (17/12/2026) : carte numérotée + fiches --- */
+.carte-depots {
+  height: 210px;
+  margin-top: 14px;
+  overflow: hidden;
+  border-radius: var(--rayon-carte);
+  isolation: isolate;
+}
+
+.fiches-depot {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 14px;
+}
+
+.fiche-depot {
+  overflow: hidden;
+  border: 1px solid var(--bordure);
+  border-radius: var(--rayon-option);
+  background: var(--blanc);
+  transition: background-color 0.18s, border-color 0.18s, box-shadow 0.18s;
+}
+
+.fiche-depot:hover {
+  box-shadow: var(--ombre-carte-survol);
+}
+
+.fiche-depot__choix {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  padding: 14px 16px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.fiche-depot__choix:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -4px;
+  border-radius: var(--rayon-option);
+}
+
+/* Numéro de la fiche, en goutte comme son repère sur la carte. */
+.fiche-depot__numero {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border: 2px solid var(--encre);
+  border-radius: 50% 50% 50% 0;
+  transform: rotate(-45deg);
+  font-family: var(--police-titre);
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.fiche-depot__numero b {
+  transform: rotate(45deg);
+}
+
+.fiche-depot__texte {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+}
+
+.fiche-depot__badge {
+  padding: 2px 8px;
+  border-radius: var(--rayon-pilule);
+  background: var(--accent-clair);
+  color: var(--accent-fonce);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.fiche-depot__nom {
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.fiche-depot__adresse {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+  color: var(--texte-secondaire);
+  font-size: 12.5px;
+}
+
+.fiche-depot__adresse svg {
+  flex: none;
+}
+
+.fiche-depot__distance {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  color: var(--texte-secondaire);
+  font-size: 11.5px;
+  line-height: 1.1;
+}
+
+.fiche-depot__distance strong {
+  color: var(--encre);
+  font-family: var(--police-titre);
+  font-size: 22px;
+  font-weight: 700;
+}
+
+/* Fiche choisie : en noir, numéro orange, itinéraire dessous. */
+.fiche-depot--choisie {
+  border-color: var(--encre);
+  background: var(--encre);
+  color: var(--blanc);
+  box-shadow: var(--ombre-flottante);
+}
+
+.fiche-depot--choisie .fiche-depot__numero {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+
+.fiche-depot--choisie .fiche-depot__adresse,
+.fiche-depot--choisie .fiche-depot__distance {
+  color: var(--gris-sur-noir);
+}
+
+.fiche-depot--choisie .fiche-depot__distance strong {
+  color: var(--blanc);
+}
+
+.fiche-depot--choisie .fiche-depot__badge {
+  background: var(--nuit-carte);
+  color: var(--accent-vif);
+}
+
+.fiche-depot__itineraire {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 16px;
+  border-top: 1px solid var(--nuit-bordure);
+  color: var(--blanc);
+  font-size: 13.5px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.fiche-depot__itineraire:hover {
+  background: var(--nuit-carte);
 }
 
 /* Entrepôts de dépôt, étape « Dépôt » : lieu de référence de la liste. */

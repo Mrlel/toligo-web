@@ -24,6 +24,7 @@ export const Routes = {
   modifierDestinataire: (index) => `/envoi/destinataire/${index}`,
   envoiColis: '/envoi/colis',
   envoiDepot: '/envoi/depot',
+  // Ancienne étape « Remise » : redirige vers « Colis » (17/12/2026).
   envoiReception: '/envoi/reception',
   envoiRecap: '/envoi/recapitulatif',
   commandeConfirmee: (id) => `/commandes/${id}/confirmee`,

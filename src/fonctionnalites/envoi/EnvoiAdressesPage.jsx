@@ -58,7 +58,7 @@ export default function EnvoiAdressesPage() {
       entete={<EnTete titre="Nouvel envoi" fermer gris onRetour={quitter} />}
       pied={
         <PiedDAction arrondi>
-          <Bouton disabled={destinataires.length === 0} onClick={() => naviguer(Routes.envoiColis)}>
+          <Bouton disabled={destinataires.length === 0} onClick={() => naviguer(Routes.envoiDepot)}>
             Continuer
           </Bouton>
         </PiedDAction>

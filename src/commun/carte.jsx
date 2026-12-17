@@ -132,6 +132,16 @@ export function iconeEntrepot(libres, choisi) {
   });
 }
 
+/** Entrepôt de dépôt numéroté comme sa fiche dans la liste ; noir une fois choisi. */
+export function iconeDepot(numero, choisi) {
+  return L.divIcon({
+    className: 'repere-carte',
+    html: `<span class="repere-depot${choisi ? ' repere-depot--choisi' : ''}"><b>${numero}</b></span>`,
+    iconSize: [34, 42],
+    iconAnchor: [17, 40],
+  });
+}
+
 /** Point orange entouré d'un halo : le client. */
 export function iconeClient() {
   return L.divIcon({

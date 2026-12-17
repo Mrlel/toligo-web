@@ -26,7 +26,6 @@ import DestinatairePage from './fonctionnalites/envoi/DestinatairePage';
 import EnvoiAdressesPage from './fonctionnalites/envoi/EnvoiAdressesPage';
 import EnvoiColisPage from './fonctionnalites/envoi/EnvoiColisPage';
 import EnvoiDepotPage from './fonctionnalites/envoi/EnvoiDepotPage';
-import EnvoiReceptionPage from './fonctionnalites/envoi/EnvoiReceptionPage';
 import EnvoiRecapPage from './fonctionnalites/envoi/EnvoiRecapPage';
 import { FournisseurEnvoi } from './fonctionnalites/envoi/EtatEnvoi';
 import NotificationsPage from './fonctionnalites/notifications/NotificationsPage';
@@ -130,7 +129,8 @@ export default function App() {
                     <Route path="/envoi/destinataire/:index" element={<DestinatairePage />} />
                     <Route path={Routes.envoiColis} element={<EnvoiColisPage />} />
                     <Route path={Routes.envoiDepot} element={<EnvoiDepotPage />} />
-                    <Route path={Routes.envoiReception} element={<EnvoiReceptionPage />} />
+                    {/* Ancienne étape « Remise », réunie à « Colis » le 17/12/2026. */}
+                    <Route path={Routes.envoiReception} element={<Navigate to={Routes.envoiColis} replace />} />
                     <Route path={Routes.envoiRecap} element={<EnvoiRecapPage />} />
                     <Route path="/commandes/:id/confirmee" element={<CommandeConfirmeePage />} />
                     <Route path="/commandes/:id" element={<CommandePage />} />

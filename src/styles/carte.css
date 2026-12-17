@@ -81,6 +81,37 @@
   box-shadow: 0 4px 10px rgba(18, 18, 18, 0.25);
 }
 
+/* Entrepôt de dépôt : goutte numérotée (même numéro que sa fiche). */
+.repere-depot {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border: 2px solid var(--encre);
+  border-radius: 50% 50% 50% 0;
+  background: var(--blanc);
+  box-shadow: 0 4px 10px rgba(18, 18, 18, 0.2);
+  transform: rotate(-45deg);
+  transition: transform 0.15s;
+  cursor: pointer;
+}
+
+.repere-depot b {
+  font-size: 13px;
+  color: var(--encre);
+  transform: rotate(45deg);
+}
+
+.repere-depot--choisi {
+  border-color: var(--accent);
+  background: var(--accent);
+  transform: rotate(-45deg) scale(1.15);
+}
+
+.repere-depot--choisi b {
+  color: var(--blanc);
+}
+
 .repere-client {
   display: grid;
   place-items: center;
